@@ -4,6 +4,7 @@ templates:
   - drpc.yaml
   - drpc_placement.yaml
   - job-drpc-health-check.yaml
+  - recipes.yaml
 tests:
   - it: defaults render DRPC with chart values
     templates:
@@ -202,6 +203,214 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].env[?(@.name=="DRPC_HEALTH_RETRY_DELAY")].value
           value: "15"
+
+  - it: defaults have no recipeRef or recipeParameters
+    templates:
+      - drpc.yaml
+    asserts:
+      - notExists:
+          path: spec.kubeObjectProtection.recipeRef
+      - notExists:
+          path: spec.kubeObjectProtection.recipeParameters
+
+  - it: overrides recipeRef with explicit namespace
+    templates:
+      - drpc.yaml
+    set:
+      drpc:
+        kubeObjectProtection:
+          recipeRef:
+            name: my-recipe
+            namespace: my-recipe-ns
+    asserts:
+      - equal:
+          path: spec.kubeObjectProtection.recipeRef.name
+          value: my-recipe
+      - equal:
+          path: spec.kubeObjectProtection.recipeRef.namespace
+          value: my-recipe-ns
+
+  - it: recipeRef namespace defaults to drpc.namespace
+    templates:
+      - drpc.yaml
+    set:
+      drpc:
+        namespace: custom-drpc-ns
+        kubeObjectProtection:
+          recipeRef:
+            name: my-recipe
+    asserts:
+      - equal:
+          path: spec.kubeObjectProtection.recipeRef.name
+          value: my-recipe
+      - equal:
+          path: spec.kubeObjectProtection.recipeRef.namespace
+          value: custom-drpc-ns
+
+  - it: overrides recipeParameters
+    templates:
+      - drpc.yaml
+    set:
+      drpc:
+        kubeObjectProtection:
+          recipeRef:
+            name: my-recipe
+          recipeParameters:
+            pvcName:
+              - my-pvc
+              - other-pvc
+            key2:
+              - val2
+    asserts:
+      - equal:
+          path: spec.kubeObjectProtection.recipeParameters.pvcName[0]
+          value: my-pvc
+      - equal:
+          path: spec.kubeObjectProtection.recipeParameters.pvcName[1]
+          value: other-pvc
+      - equal:
+          path: spec.kubeObjectProtection.recipeParameters.key2[0]
+          value: val2
+
+  - it: does not render recipes by default
+    templates:
+      - recipes.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders recipes with defaults (wave 9, namespace, apiVersion)
+    templates:
+      - recipes.yaml
+    set:
+      drpc:
+        namespace: openshift-dr-ops
+        recipes:
+          - name: my-recipe
+            spec:
+              groups:
+                - name: rg1
+                  type: resource
+                  includedNamespaces: [gitops-vms]
+              workflows:
+                - name: backup
+                  sequence:
+                    - group: rg1
+    asserts:
+      - isKind:
+          of: Recipe
+      - equal:
+          path: metadata.name
+          value: my-recipe
+      - equal:
+          path: metadata.namespace
+          value: openshift-dr-ops
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "9"
+      - equal:
+          path: apiVersion
+          value: ramendr.openshift.io/v1alpha1
+      - equal:
+          path: kind
+          value: Recipe
+      - equal:
+          path: spec.groups[0].name
+          value: rg1
+      - equal:
+          path: spec.workflows[0].name
+          value: backup
+
+  - it: renders multiple recipes with custom fields
+    templates:
+      - recipes.yaml
+    set:
+      drpc:
+        namespace: openshift-dr-ops
+        recipes:
+          - name: first-recipe
+            spec:
+              groups:
+                - name: rg1
+                  type: resource
+          - name: second-recipe
+            namespace: custom-ns
+            apiVersion: recipe.ramendr.io/v1alpha1
+            kind: Recipe
+            annotations:
+              argocd.argoproj.io/sync-wave: "5"
+              custom: value
+            labels:
+              app: test
+            spec:
+              groups:
+                - name: rg2
+                  type: volume
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: first-recipe
+        documentIndex: 0
+      - equal:
+          path: metadata.namespace
+          value: openshift-dr-ops
+        documentIndex: 0
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "9"
+        documentIndex: 0
+      - notExists:
+          path: metadata.labels
+        documentIndex: 0
+      - equal:
+          path: apiVersion
+          value: recipe.ramendr.io/v1alpha1
+        documentIndex: 1
+      - equal:
+          path: kind
+          value: Recipe
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: second-recipe
+        documentIndex: 1
+      - equal:
+          path: metadata.namespace
+          value: custom-ns
+        documentIndex: 1
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "5"
+        documentIndex: 1
+      - equal:
+          path: metadata.annotations["custom"]
+          value: "value"
+        documentIndex: 1
+      - equal:
+          path: metadata.labels["app"]
+          value: "test"
+        documentIndex: 1
+      - equal:
+          path: spec.groups[0].name
+          value: rg2
+        documentIndex: 1
+
+  - it: skips recipes when resourcesEnabled is false
+    templates:
+      - recipes.yaml
+    set:
+      ramen:
+        resourcesEnabled: false
+      drpc:
+        recipes:
+          - name: my-recipe
+            spec:
+              groups: []
+    asserts:
+      - hasDocuments:
+          count: 0
 
   - it: skips DRPC Placement and health Job when resourcesEnabled is false
     set:

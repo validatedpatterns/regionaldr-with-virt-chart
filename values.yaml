@@ -195,6 +195,18 @@ drpc:
   kubeObjectProtection:
     captureInterval: 2m0s
     kubeObjectSelector: {}
+    # -- Reference to a Recipe for ordered capture/restore workflows. Empty disables recipe integration.
+    recipeRef:
+      # -- Name of the Recipe to reference (e.g. my-recipe). Empty disables recipeRef.
+      name: ""
+      # -- Namespace of the Recipe. Empty defaults to drpc.namespace.
+      namespace: ""
+    # -- Map of recipe parameter names to list of values (passed to Recipe hooks).
+    # Example:
+    # recipeParameters:
+    #   pvcName:
+    #     - my-pvc
+    recipeParameters: {}
   placementRef:
     name: gitops-vm-protection-placement-1
     namespace: openshift-dr-ops
@@ -211,6 +223,22 @@ drpc:
   # -- Block PVC storage class for KubeVirt VMs. drcluster-validation (sync-wave 8) blocks DRPC until
   # DRPolicy status is Validated=True and status.async.peerClasses include replicationID.
   vmStorageClassName: ocs-storagecluster-ceph-rbd-virtualization
+  # -- List of Recipe CRs to create (ramendr.openshift.io/v1alpha1). Empty disables Recipe rendering.
+  # Each entry is rendered as a Recipe CR in the DRPC namespace (or its own namespace) at sync-wave 9.
+  # Example:
+  # recipes:
+  #   - name: my-recipe
+  #     namespace: openshift-dr-ops
+  #     spec:
+  #       groups:
+  #         - name: rg1
+  #           type: resource
+  #           includedNamespaces: [gitops-vms]
+  #       workflows:
+  #         - name: backup
+  #           sequence:
+  #             - group: rg1
+  recipes: []
   # PostSync Job drpc-health-check (resourcesEnabled only). Argo CD sync disable is a
   # separate PostSync Job (argocd-sync-disable, wave 13) when argocd.disableAutomatedSync
   # is true (default). Sync-disable looks up the Application CR in pattern-clusterGroup.name

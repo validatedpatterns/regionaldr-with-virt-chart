@@ -1,6 +1,6 @@
 # regionaldr-with-virt
 
-![Version: 0.1.5](https://img.shields.io/badge/Version-0.1.5-informational?style=flat-square)
+![Version: 0.1.6](https://img.shields.io/badge/Version-0.1.6-informational?style=flat-square)
 
 A Helm chart to deploy RegionalDR configuration including virtualization
 
@@ -51,6 +51,7 @@ Set `argocd.disableAutomatedSync: false` to leave autosync on.
 
 ## Notable changes
 
+v0.1.6 - Add Recipe support for DRPC: `drpc.kubeObjectProtection.recipeRef` / `recipeParameters` and `drpc.recipes` (values-passed Recipe CRs, sync-wave 9) for ordered workflows.
 v0.1.5 - Add `drplacementcontrol.ramendr.openshift.io/resync-on-primary` annotation to DRPC to force resync on primary cluster. Update edge-gitops-vms chart version to 0.5.4, add PVC selector to exclude CDI priming/scratch PVCs from VGR.
 v0.1.4 - Add helper function to fix the `argocd-sync-disable` job in cases with single ArgoCD instances.
 v0.1.3 - Add optional `ramen.updateRamenConfig` gate (default false) with Sync hook Job and RBAC to patch hub Ramen `drClusterOperator` (including `clusterServiceVersionName`) and `ramenOpsNamespace`; ConfigMap editor Jobs restart hub operator pods only when the ConfigMap changed (delete `app=ramen-hub` pods; do not `rollout restart`); set individual fields to `false` or `""` to skip that `yq` edit
@@ -112,6 +113,10 @@ v0.0.1 - Initial release
 | drpc.healthCheck.retryDelaySeconds | int | `30` |  |
 | drpc.kubeObjectProtection.captureInterval | string | `"2m0s"` |  |
 | drpc.kubeObjectProtection.kubeObjectSelector | object | `{}` |  |
+| drpc.kubeObjectProtection.recipeParameters | object | `{}` | Map of recipe parameter names to list of values (passed to Recipe hooks). Example: recipeParameters:   pvcName:     - my-pvc |
+| drpc.kubeObjectProtection.recipeRef | object | `{"name":"","namespace":""}` | Reference to a Recipe for ordered capture/restore workflows. Empty disables recipe integration. |
+| drpc.kubeObjectProtection.recipeRef.name | string | `""` | Name of the Recipe to reference (e.g. my-recipe). Empty disables recipeRef. |
+| drpc.kubeObjectProtection.recipeRef.namespace | string | `""` | Namespace of the Recipe. Empty defaults to drpc.namespace. |
 | drpc.name | string | `"gitops-vm-protection"` |  |
 | drpc.namespace | string | `"openshift-dr-ops"` |  |
 | drpc.placementRef.name | string | `"gitops-vm-protection-placement-1"` |  |
@@ -119,6 +124,7 @@ v0.0.1 - Initial release
 | drpc.preferredCluster | string | `"ocp-primary"` |  |
 | drpc.protectedNamespaces[0] | string | `"gitops-vms"` |  |
 | drpc.pvcSelector | object | `{"matchExpressions":[{"key":"velero.io/exclude-from-backup","operator":"NotIn","values":["true"]}]}` | Exclude CDI priming/scratch PVCs (labeled by CDI) so they are not enrolled in VGR. |
+| drpc.recipes | list | `[]` | List of Recipe CRs to create (ramendr.openshift.io/v1alpha1). Empty disables Recipe rendering. Each entry is rendered as a Recipe CR in the DRPC namespace (or its own namespace) at sync-wave 9. Example: recipes:   - name: my-recipe     namespace: openshift-dr-ops     spec:       groups:         - name: rg1           type: resource           includedNamespaces: [gitops-vms]       workflows:         - name: backup           sequence:             - group: rg1 |
 | drpc.vmStorageClassName | string | `"ocs-storagecluster-ceph-rbd-virtualization"` | Block PVC storage class for KubeVirt VMs. drcluster-validation (sync-wave 8) blocks DRPC until DRPolicy status is Validated=True and status.async.peerClasses include replicationID. |
 | edgeGitopsVms.chartVersion | string | `"0.5.4"` |  |
 | edgeGitopsVms.enabled | bool | `true` | When false, skip the edge-gitops-vms deploy Job and its RBAC/ConfigMap. |

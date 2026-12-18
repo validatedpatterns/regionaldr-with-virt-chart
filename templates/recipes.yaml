@@ -1,0 +1,26 @@
+{{- if eq "1" (include "rdr.ramenResourcesEnabled" .) }}
+{{- $drpc := .Values.drpc | default dict }}
+{{- $recipes := index $drpc "recipes" | default list }}
+{{- $drpcNs := $drpc.namespace | default "openshift-dr-ops" }}
+{{- range $recipes }}
+---
+apiVersion: {{ .apiVersion | default "ramendr.openshift.io/v1alpha1" }}
+kind: {{ .kind | default "Recipe" }}
+metadata:
+  name: {{ .name }}
+  namespace: {{ .namespace | default $drpcNs }}
+{{- $defaultAnns := dict "argocd.argoproj.io/sync-wave" "9" }}
+{{- $anns := $defaultAnns }}
+{{- with .annotations }}
+{{- $anns = merge . $defaultAnns }}
+{{- end }}
+  annotations:
+{{- toYaml $anns | nindent 4 }}
+{{- with .labels }}
+  labels:
+{{- toYaml . | nindent 4 }}
+{{- end }}
+spec:
+{{- toYaml .spec | nindent 2 }}
+{{- end }}
+{{- end }}

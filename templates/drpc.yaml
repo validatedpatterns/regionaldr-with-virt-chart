@@ -28,6 +28,23 @@ spec:
     kubeObjectSelector:
 {{- toYaml $kos | nindent 6 }}
 {{- end }}
+{{- $recipeRef := index $kop "recipeRef" | default dict }}
+{{- $recipeRefName := index $recipeRef "name" | default "" | toString }}
+{{- if $recipeRefName }}
+    recipeRef:
+      name: {{ $recipeRefName | quote }}
+{{- $rrNs := index $recipeRef "namespace" | default "" | toString }}
+{{- if $rrNs }}
+      namespace: {{ $rrNs | quote }}
+{{- else }}
+      namespace: {{ $drpc.namespace | default "openshift-dr-ops" | quote }}
+{{- end }}
+{{- end }}
+{{- $recipeParams := index $kop "recipeParameters" | default dict }}
+{{- if not (empty $recipeParams) }}
+    recipeParameters:
+{{- toYaml $recipeParams | nindent 6 }}
+{{- end }}
   placementRef:
     apiVersion: cluster.open-cluster-management.io/v1beta1
     kind: Placement
